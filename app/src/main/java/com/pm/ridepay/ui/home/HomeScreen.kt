@@ -82,6 +82,13 @@ fun HomeScreen(
             "Collected today: ${formatMoney(state.totalCollected)}",
             style = MaterialTheme.typography.titleMedium
         )
+        if (error != null && state.todaysRides.isNotEmpty()) {
+            Text(
+                "Can't reach the server. Showing saved rides.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         Spacer(Modifier.height(16.dp))
 
         NotificationPrompt()

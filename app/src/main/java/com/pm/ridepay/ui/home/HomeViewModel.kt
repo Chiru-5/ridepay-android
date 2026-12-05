@@ -34,35 +34,47 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    init {
+        // The saved rides feed the screen. Whenever they change, so does Home.
+        viewModelScope.launch {
+            rideRepository.observeHistory().collect { rides ->
+                val todays = rides.filter { ride -> isToday(ride.startedAt) }
+                _uiState.update {
+                    it.copy(
+                        todaysRides = todays.filter { ride -> ride.status != RideStatus.ACTIVE },
+                        totalCollected = todays.fold(BigDecimal.ZERO) { sum, ride ->
+                            sum + ride.collectedAmount
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     fun load() {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            val history = rideRepository.getHistory()
+            val history = rideRepository.refreshHistory()
             val active = rideRepository.getActiveRide()
             val unmatched = paymentRepository.getUnmatched()
 
             val failure = history.exceptionOrNull()
                 ?: active.exceptionOrNull()
                 ?: unmatched.exceptionOrNull()
-            if (failure != null) {
-                _uiState.update {
-                    it.copy(isLoading = false, errorMessage = failure.toUserMessage())
-                }
-                return@launch
+
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    // On a failed call, keep what we last knew
+                    activeRide = if (active.isSuccess) active.getOrNull() else it.activeRide,
+                    unassignedCount = if (unmatched.isSuccess) {
+                        unmatched.getOrDefault(emptyList()).size
+                    } else {
+                        it.unassignedCount
+                    },
+                    errorMessage = failure?.toUserMessage()
+                )
             }
-
-            val todays = history.getOrDefault(emptyList())
-                .filter { ride -> isToday(ride.startedAt) }
-
-            _uiState.value = HomeUiState(
-                isLoading = false,
-                todaysRides = todays.filter { ride -> ride.status != RideStatus.ACTIVE },
-                totalCollected = todays.fold(BigDecimal.ZERO) { sum, ride ->
-                    sum + ride.collectedAmount
-                },
-                activeRide = active.getOrNull(),
-                unassignedCount = unmatched.getOrDefault(emptyList()).size
-            )
         }
     }
 }

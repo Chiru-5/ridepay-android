@@ -1,5 +1,6 @@
 package com.pm.ridepay.ui.startride
 
+import com.pm.ridepay.FakeRideHistoryDao
 import retrofit2.HttpException
 import com.pm.ridepay.FakeRidePayApi
 import com.pm.ridepay.MainDispatcherRule
@@ -22,7 +23,7 @@ class StartRideViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val api= FakeRidePayApi()
-    private val rideRepository = RideRepository(api)
+    private val rideRepository = RideRepository(api, FakeRideHistoryDao())
 
     private fun viewModel(assignPaymentId: Long?=null)=StartRideViewModel(rideRepository, assignPaymentId)
 
