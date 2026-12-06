@@ -113,6 +113,10 @@ private fun SummaryCard(ride: RideStatusResponse) {
             if (fare != null) {
                 Text("${ride.passengerCount} passengers × ${formatMoney(fare)}")
             }
+            val manual=ride.manualAmount()
+            if(manual.signum()!=0){
+                Text("Added by hand (cash): ${formatMoney(manual)}")
+            }
             if (ride.startedAt != null) {
                 Text("Started: ${formatDateTime(ride.startedAt)}")
             }

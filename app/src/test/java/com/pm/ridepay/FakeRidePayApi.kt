@@ -49,11 +49,15 @@ class FakeRidePayApi : RidePayApi {
 
     override suspend fun getUnmatchedPayments(): List<PaymentDto> = unmatchedResult()
 
+
+    var onGetRideStatus: (Long) -> RideStatusResponse = { id -> rideResponse(id) }
+
+    override suspend fun getRideStatus(rideId: Long): RideStatusResponse = onGetRideStatus(rideId)
+
     // Endpoints not currently being tested throw TODO() if unexpectedly called.
     override suspend fun firebaseLogin(request: FirebaseLoginRequest): AuthResponse = TODO()
     override suspend fun onboard(request: OnboardRequest): DriverStatusResponse = TODO()
     override suspend fun getDriverStatus(): DriverStatusResponse = TODO()
-    override suspend fun getRideStatus(rideId: Long): RideStatusResponse = TODO()
     override suspend fun cancelRide(rideId: Long): RideStatusResponse = TODO()
     override suspend fun ignorePayment(paymentId: Long): PaymentDto = TODO()
     override suspend fun getProfile(): DriverProfileResponse = TODO()
