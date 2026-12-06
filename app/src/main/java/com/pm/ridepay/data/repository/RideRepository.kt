@@ -48,4 +48,7 @@ class RideRepository(
             else -> throw HttpException(response)
         }
     }
+
+    suspend fun adjustManually(rideId: Long, passengers: Int): Result<RideStatusResponse> =
+        safeApiCall { api.adjustRide(rideId, AdjustRideRequest(manualAdjustment = passengers)) }
 }

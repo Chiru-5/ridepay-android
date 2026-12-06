@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -104,7 +105,17 @@ fun TrackerScreen(
             if (state.errorMessage != null) {
                 Spacer(Modifier.height(4.dp))
                 Text("Reconnecting...", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(16.dp))
             }
+
+            CashAdjustCard(
+                ride=ride,
+                busy=state.isAdjusting || state.isCancelling,
+                onAdd={viewModel.adjustCash(1)},
+                onRemove={viewModel.adjustCash(-1)}
+            )
+
+
             Spacer(Modifier.height(24.dp))
             Text("List of payments", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
@@ -215,6 +226,54 @@ internal fun PaymentRow(payment: PaymentDto) {
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1
             )
+        }
+    }
+}
+
+
+//AdjustCard
+
+@Composable
+private fun CashAdjustCard(
+    ride: RideStatusResponse,
+    busy: Boolean,
+    onAdd: ()-> Unit,
+    onRemove: ()-> Unit
+){
+    val fare=ride.farePerPerson
+    val manual=ride.manualAmount()
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Paid in cash?", style = MaterialTheme.typography.titleMedium)
+            Text(
+                if(fare!=null){
+                    "Tap +1 for each passenger who paid you cash. Each adds ${formatMoney(fare)}."
+                }
+                else{
+                    "Tap +1 for each passenger who paid in cash."
+                },
+                style = MaterialTheme.typography.bodySmall
+            )
+            if(manual.signum()!=0){
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Added by hand: ${formatMoney(manual)}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onRemove,
+                    enabled = !busy && ride.canRemoveCash()
+                ) {
+                    Text("-1 person")
+                }
+                Button(onClick = onAdd, enabled = !busy) {
+                    Text("+1 person")
+                }
+            }
         }
     }
 }

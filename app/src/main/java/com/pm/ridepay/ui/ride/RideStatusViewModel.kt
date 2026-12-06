@@ -12,33 +12,39 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-
 data class RideStatusUiState(
-    val ride: RideStatusResponse? =null,
+    val ride: RideStatusResponse? = null,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val isCancelling: Boolean = false,
-    val actionMessage: String?=null
+    val isAdjusting: Boolean = false,
+    val actionMessage: String? = null
 )
 
 class RideStatusViewModel(
     private val rideRepository: RideRepository,
     private val rideId: Long
-): ViewModel() {
-    private val _uiState= MutableStateFlow(RideStatusUiState())
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(RideStatusUiState())
     val uiState: StateFlow<RideStatusUiState> = _uiState.asStateFlow()
 
-    private var isRefreshing= false
+    private var isRefreshing = false
 
-    fun refresh(){
-        if(isRefreshing) return
+    private var changeCount = 0
+
+    fun refresh() {
+        if (isRefreshing) return
         isRefreshing = true
+        val changeCountAtStart = changeCount
         viewModelScope.launch {
             try {
                 rideRepository.getRideStatus(rideId)
                     .onSuccess { ride ->
-                        _uiState.update {
-                            it.copy(ride = ride, isLoading = false, errorMessage = null)
+                        if (changeCountAtStart == changeCount) {
+                            _uiState.update {
+                                it.copy(ride = ride, isLoading = false, errorMessage = null)
+                            }
                         }
                     }
                     .onFailure { error ->
@@ -46,24 +52,45 @@ class RideStatusViewModel(
                             it.copy(isLoading = false, errorMessage = error.toUserMessage())
                         }
                     }
-            }finally {
-                isRefreshing=false
+            } finally {
+                isRefreshing = false
             }
         }
     }
 
-    fun cancelRide(){
-        if(_uiState.value.isCancelling) return
+    // +1 or -1 passenger who paid cash
+    fun adjustCash(passengers: Int) {
+        val current = _uiState.value
+        if (current.isAdjusting || current.isCancelling) return
+        _uiState.update { it.copy(isAdjusting = true, actionMessage = null) }
+
+        viewModelScope.launch {
+            rideRepository.adjustManually(rideId, passengers)
+                .onSuccess { ride ->
+                    changeCount++
+                    _uiState.update { it.copy(ride = ride, isAdjusting = false) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isAdjusting = false, actionMessage = error.toUserMessage())
+                    }
+                }
+        }
+    }
+
+    fun cancelRide() {
+        if (_uiState.value.isCancelling) return
         _uiState.update { it.copy(isCancelling = true, actionMessage = null) }
         viewModelScope.launch {
             rideRepository.cancelRide(rideId)
-                .onSuccess {
-                    ride -> _uiState.update { it.copy(ride=ride, isCancelling = false) }
+                .onSuccess { ride ->
+                    changeCount++
+                    _uiState.update { it.copy(ride = ride, isCancelling = false) }
                 }
-                .onFailure {
-                    error-> _uiState.update {
+                .onFailure { error ->
+                    _uiState.update {
                         it.copy(isCancelling = false, actionMessage = error.toUserMessage())
-                }
+                    }
                 }
         }
     }
