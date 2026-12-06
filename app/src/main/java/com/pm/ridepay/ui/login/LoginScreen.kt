@@ -24,7 +24,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
@@ -46,26 +45,29 @@ fun LoginScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("RidePay", style= MaterialTheme.typography.headlineLarge)
+        Text("Welcome", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(4.dp))
-        Text("Driver login", style= MaterialTheme.typography.bodyLarge)
+        Text(
+            "Log in or sign up with your mobile number",
+            style = MaterialTheme.typography.bodyLarge
+        )
         notice?.let { message ->
             Spacer(Modifier.height(8.dp))
             Text(message, color = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.height(32.dp))
 
-        when(state.step){
-            LoginStep.PHONE->{
+        when (state.step) {
+            LoginStep.PHONE -> {
                 OutlinedTextField(
                     value = state.phone,
                     onValueChange = viewModel::onPhoneChange,
-                    label = {Text("Mobile number")},
-                    prefix = {Text("+91 ")},
+                    label = { Text("Mobile number") },
+                    prefix = { Text("+91 ") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     enabled = !state.isLoading,
-                    modifier= Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(16.dp))
                 Button(
@@ -77,20 +79,20 @@ fun LoginScreen(
                 }
             }
 
-            LoginStep.OTP->{
+            LoginStep.OTP -> {
                 Text(
-                    "Enter the 6-digit code sent to +91 ${state.phone}",
+                    "Enter the 6-digit code sent to ${formatPhone(state.phone)}",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(
                     value = state.otp,
                     onValueChange = viewModel::onOtpChange,
-                    label = {Text("6-digit code")},
+                    label = { Text("6-digit code") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     enabled = !state.isLoading,
-                    modifier=Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(16.dp))
                 Button(
@@ -101,6 +103,18 @@ fun LoginScreen(
                     Text("Verify and log in")
                 }
                 TextButton(
+                    onClick = { activity?.let { viewModel.resendOtp(it) } },
+                    enabled = !state.isLoading && state.resendSecondsLeft == 0 && activity != null
+                ) {
+                    Text(
+                        if (state.resendSecondsLeft > 0) {
+                            "Resend code in ${state.resendSecondsLeft}s"
+                        } else {
+                            "Resend code"
+                        }
+                    )
+                }
+                TextButton(
                     onClick = viewModel::backToPhone,
                     enabled = !state.isLoading
                 ) {
@@ -108,14 +122,18 @@ fun LoginScreen(
                 }
             }
         }
-        if(state.isLoading){
+
+        if (state.isLoading) {
             Spacer(Modifier.height(24.dp))
             CircularProgressIndicator()
         }
 
-        state.errorMessage?.let {
-            message-> Spacer(Modifier.height(16.dp))
-            Text(message, color= MaterialTheme.colorScheme.error)
+        state.errorMessage?.let { message ->
+            Spacer(Modifier.height(16.dp))
+            Text(message, color = MaterialTheme.colorScheme.error)
         }
     }
 }
+
+private fun formatPhone(digits: String): String =
+    if (digits.length == 10) "+91 ${digits.take(5)} ${digits.drop(5)}" else "+91 $digits"
